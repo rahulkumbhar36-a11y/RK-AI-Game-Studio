@@ -1,4 +1,3 @@
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -41,4 +40,5 @@ def create_game(data: GameIdea):
         "message": "Your 3D game idea received!",
         "next_step": "AI game generation will be connected next."
     }
-    
+
+
