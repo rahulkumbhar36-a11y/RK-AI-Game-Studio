@@ -7,7 +7,10 @@ import io
 import zipfile
 import re
 
-app = FastAPI(title="RK AI Universal 3D Game Studio")
+app = FastAPI(
+    title="RK AI Universal 3D Game Studio",
+    description="Create and modify 3D game starter projects"
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -17,20 +20,88 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+# -----------------------------
+# REQUEST MODELS
+# -----------------------------
+
 class GameIdea(BaseModel):
     idea: str
+
+
+class GameModifyRequest(BaseModel):
+    idea: str
+    modification: str
+
+
+# -----------------------------
+# HOME API
+# -----------------------------
 
 @app.get("/")
 def home():
     return {
         "status": "online",
-        "app": "RK AI Universal 3D Game Studio"
+        "app": "RK AI Universal 3D Game Studio",
+        "version": "0.2.0",
+        "features": [
+            "Game Idea Planner",
+            "Game Modification Request",
+            "Godot 3D Starter Project ZIP"
+        ]
     }
+
+
+# -----------------------------
+# GAME TYPE DETECTION
+# -----------------------------
+
+def detect_game_type(idea):
+
+    game = idea.lower()
+
+    if any(word in game for word in [
+        "car", "racing", "race", "vehicle"
+    ]):
+        return "3D Racing Game"
+
+    elif any(word in game for word in [
+        "football", "soccer", "cricket", "basketball"
+    ]):
+        return "3D Sports Game"
+
+    elif any(word in game for word in [
+        "city", "building", "town"
+    ]):
+        return "3D City Simulator"
+
+    elif any(word in game for word in [
+        "space", "planet", "galaxy"
+    ]):
+        return "3D Space Game"
+
+    elif any(word in game for word in [
+        "survival", "forest", "zombie"
+    ]):
+        return "3D Survival Game"
+
+    elif any(word in game for word in [
+        "adventure", "explore", "quest"
+    ]):
+        return "3D Adventure Game"
+
+    else:
+        return "Custom 3D Game"
+
+
+# -----------------------------
+# CREATE GAME API
+# -----------------------------
 
 @app.post("/create-game")
 def create_game(data: GameIdea):
+
     idea = data.idea.strip()
-    game = idea.lower()
 
     if not idea:
         return {
@@ -38,29 +109,49 @@ def create_game(data: GameIdea):
             "message": "Please enter a game idea"
         }
 
-    if any(word in game for word in ["car", "racing", "race"]):
-        game_type = "3D Racing Game"
-    elif any(word in game for word in ["football", "soccer"]):
-        game_type = "3D Sports Game"
-    elif any(word in game for word in ["city", "building"]):
-        game_type = "3D City Simulator"
-    elif any(word in game for word in ["space", "planet"]):
-        game_type = "3D Space Game"
-    elif any(word in game for word in ["survival", "forest"]):
-        game_type = "3D Survival Game"
-    elif any(word in game for word in ["adventure", "explore"]):
-        game_type = "3D Adventure Game"
-    else:
-        game_type = "Custom 3D Game"
+    game_type = detect_game_type(idea)
 
     return {
         "status": "success",
         "message": "Your game idea has been received!",
         "game_type": game_type,
         "original_idea": idea,
-        "next_step": "A starter 3D project can now be generated."
+        "next_step": "A Godot 3D starter project can be generated."
     }
 
+
+# -----------------------------
+# MODIFY GAME API
+# -----------------------------
+
+@app.post("/modify-game")
+def modify_game(data: GameModifyRequest):
+
+    idea = data.idea.strip()
+    modification = data.modification.strip()
+
+    if not idea or not modification:
+        return {
+            "status": "error",
+            "message": "Game idea and modification are required"
+        }
+
+    updated_idea = (
+        idea + "\nGame modification: " + modification
+    )
+
+    return {
+        "status": "success",
+        "message": "Modification request received successfully!",
+        "updated_idea": updated_idea,
+        "game_type": detect_game_type(idea),
+        "next_step": "The modification is prepared for the game generator."
+    }
+
+
+# -----------------------------
+# DOWNLOAD GAME PROJECT API
+# -----------------------------
 
 @app.post("/download-project")
 def download_project(data: GameIdea):
@@ -68,10 +159,15 @@ def download_project(data: GameIdea):
     idea = data.idea.strip()
 
     if not idea:
-        return {"status": "error", "message": "Game idea is empty"}
+        return {
+            "status": "error",
+            "message": "Game idea is empty"
+        }
 
     safe_name = re.sub(
-        r"[^a-zA-Z0-9_-]+", "_", idea[:35]
+        r"[^a-zA-Z0-9_-]+",
+        "_",
+        idea[:35]
     ).strip("_") or "RK_3D_Game"
 
     project_file = """
@@ -106,6 +202,7 @@ func _ready():
     create_world()
 
 func create_world():
+
     var light = DirectionalLight3D.new()
     light.rotation_degrees = Vector3(-50, -30, 0)
     add_child(light)
@@ -150,11 +247,15 @@ func create_world():
     player.add_child(player_shape)
 
 func _physics_process(delta):
+
     if player == null:
         return
 
     var input = Input.get_vector(
-        "ui_left", "ui_right", "ui_up", "ui_down"
+        "ui_left",
+        "ui_right",
+        "ui_up",
+        "ui_down"
     )
 
     player.velocity.x = input.x * speed
@@ -169,30 +270,40 @@ func _physics_process(delta):
 '''
 
     readme = f"""
-RK AI 3D GAME STARTER
+RK AI UNIVERSAL 3D GAME STUDIO
 
 Your game idea:
 {idea}
 
-This is an automatically generated starter project.
-It contains a simple 3D world, floor, player and camera.
+This is an automatically generated Godot starter project.
+
+Included:
+- 3D world
+- Floor
+- Player character
+- Camera
+- Basic movement
 
 HOW TO OPEN:
+
 1. Install Godot 4.
 2. Extract this ZIP file.
 3. Open Godot Project Manager.
-4. Import the extracted project.godot file.
+4. Import project.godot.
 5. Open and run the project.
 
 Movement: Arrow keys.
 
-This is a starter template, not the complete requested game.
+IMPORTANT:
+This is a starter template, not a complete customized game.
 """
 
     memory_file = io.BytesIO()
 
     with zipfile.ZipFile(
-        memory_file, "w", zipfile.ZIP_DEFLATED
+        memory_file,
+        "w",
+        zipfile.ZIP_DEFLATED
     ) as zip_file:
 
         zip_file.writestr(
@@ -226,3 +337,5 @@ This is a starter template, not the complete requested game.
         }
     )
     
+    
+        
