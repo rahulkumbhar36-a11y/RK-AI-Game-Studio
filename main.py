@@ -9,8 +9,8 @@ import re
 
 app = FastAPI(
     title="RK AI Universal 3D Game Studio",
-    description="Generate Android-ready Godot 3D game starter projects",
-    version="1.0.0"
+    description="RK AI Godot 4.8 3D Game Generator",
+    version="2.0.0"
 )
 
 app.add_middleware(
@@ -18,13 +18,9 @@ app.add_middleware(
     allow_origins=["*"],
     allow_credentials=False,
     allow_methods=["*"],
-    allow_headers=["*"],
+    allow_headers=["*"]
 )
 
-
-# -----------------------------
-# REQUEST MODELS
-# -----------------------------
 
 class GameIdea(BaseModel):
     idea: str
@@ -35,22 +31,15 @@ class GameModifyRequest(BaseModel):
     modification: str
 
 
-# -----------------------------
-# GAME DETECTION
-# -----------------------------
-
 def detect_game_type(idea):
     game = idea.lower()
 
     if any(x in game for x in [
-        "endless runner", "runner", "running game",
-        "subway runner", "obstacle runner"
+        "runner", "running", "endless runner", "subway"
     ]):
         return "3D Endless Runner"
 
-    if any(x in game for x in [
-        "racing", "race", "car", "vehicle"
-    ]):
+    if any(x in game for x in ["racing", "race", "car"]):
         return "3D Racing Game"
 
     if any(x in game for x in [
@@ -58,108 +47,68 @@ def detect_game_type(idea):
     ]):
         return "3D Sports Game"
 
-    if any(x in game for x in [
-        "city", "building", "town"
-    ]):
+    if any(x in game for x in ["city", "building", "town"]):
         return "3D City Simulator"
 
-    if any(x in game for x in [
-        "space", "planet", "galaxy"
-    ]):
+    if any(x in game for x in ["space", "planet", "galaxy"]):
         return "3D Space Game"
 
-    if any(x in game for x in [
-        "survival", "forest", "zombie"
-    ]):
+    if any(x in game for x in ["survival", "forest", "zombie"]):
         return "3D Survival Game"
 
-    if any(x in game for x in [
-        "adventure", "explore", "quest"
-    ]):
+    if any(x in game for x in ["adventure", "explore", "quest"]):
         return "3D Adventure Game"
 
     return "Custom 3D Game"
 
 
-# -----------------------------
-# GAME DESIGN PLANNER
-# -----------------------------
-
 def create_game_plan(idea):
-    game_type = detect_game_type(idea)
-
     return {
-        "game_type": game_type,
-        "engine": "Godot 4",
+        "game_type": detect_game_type(idea),
+        "engine": "Godot 4.8",
         "dimension": "3D",
-        "platform": "Android compatible",
+        "platform": "Android and Desktop",
         "features": [
-            "3D player",
+            "3D procedural human-style player",
             "Third person camera",
+            "Three lane movement",
             "Mobile touch controls",
-            "Jump",
-            "Slide",
-            "Obstacles",
-            "Coins",
-            "Score system"
-        ],
-        "template": "RK 3D Runner Starter"
+            "Jump and slide",
+            "Endless road generation",
+            "Coins and obstacles",
+            "Collision detection",
+            "Score and restart"
+        ]
     }
 
-
-# -----------------------------
-# HOME
-# -----------------------------
 
 @app.get("/")
 def home():
     return {
         "status": "online",
         "app": "RK AI Universal 3D Game Studio",
-        "version": "1.0.0",
-        "features": [
-            "Smart Game Detection",
-            "Game Idea Planner",
-            "Game Modification API",
-            "Godot 3D Runner Generator",
-            "Android Touch Controls",
-            "Camera Following",
-            "Coins and Obstacles",
-            "ZIP Project Download"
-        ]
+        "version": "2.0.0"
     }
 
 
 @app.get("/health")
 def health():
-    return {"status": "healthy"}
+    return {"status": "healthy", "version": "2.0.0"}
 
-
-# -----------------------------
-# CREATE GAME
-# -----------------------------
 
 @app.post("/create-game")
 def create_game(data: GameIdea):
     idea = data.idea.strip()
 
     if not idea:
-        raise HTTPException(
-            status_code=400,
-            detail="Please enter a game idea"
-        )
+        raise HTTPException(400, "Please enter a game idea")
 
     return {
         "status": "success",
-        "message": "Game design created successfully",
         "original_idea": idea,
         "plan": create_game_plan(idea)
     }
 
-
-# -----------------------------
-# MODIFY GAME
-# -----------------------------
 
 @app.post("/modify-game")
 def modify_game(data: GameModifyRequest):
@@ -168,28 +117,21 @@ def modify_game(data: GameModifyRequest):
 
     if not idea or not modification:
         raise HTTPException(
-            status_code=400,
-            detail="Game idea and modification are required"
+            400,
+            "Game idea and modification are required"
         )
 
-    updated_idea = (
-        idea + "\nModification: " + modification
-    )
+    updated = idea + "\nModification: " + modification
 
     return {
         "status": "success",
-        "updated_idea": updated_idea,
-        "plan": create_game_plan(updated_idea)
+        "updated_idea": updated,
+        "plan": create_game_plan(updated)
     }
 
 
-# -----------------------------
-# GODOT PROJECT FILES
-# -----------------------------
-
 def get_project_file():
-    return '''
-config_version=5
+    return '''config_version=5
 
 [application]
 config/name="RK AI 3D Runner"
@@ -208,8 +150,7 @@ textures/default_filters/use_nearest_mipmap_filter=false
 
 
 def get_scene_file():
-    return '''
-[gd_scene load_steps=2 format=3]
+    return '''[gd_scene load_steps=2 format=3]
 
 [ext_resource type="Script" path="res://main.gd" id="1"]
 
@@ -222,74 +163,98 @@ def get_game_script():
     return r'''
 extends Node3D
 
-var player
-var camera
-var score_label
-var game_over_label
+var player: CharacterBody3D
+var camera: Camera3D
+var score_label: Label
+var game_over_label: Label
+var restart_button: Button
 
-var speed = 9.0
-var gravity = 22.0
-var jump_power = 9.0
+var score := 0
+var speed := 12.0
+var gravity := 24.0
+var jump_power := 10.0
 
-var lane = 0
-var lane_width = 3.0
-var score = 0
-var game_over = false
+var lane := 0
+var lane_width := 3.0
+var game_over := false
 
-var slide_timer = 0.0
-var normal_height = 1.8
-var sliding = false
+var sliding := false
+var slide_timer := 0.0
+var normal_height := 1.8
 
-var randomizer = RandomNumberGenerator.new()
+var last_spawn_z := -120.0
+var randomizer := RandomNumberGenerator.new()
+
+var player_material: StandardMaterial3D
+var road_material: StandardMaterial3D
+var coin_material: StandardMaterial3D
+var obstacle_material: StandardMaterial3D
 
 
 func _ready():
     randomizer.randomize()
+    create_materials()
     create_world()
     create_player()
     create_camera()
     create_ui()
-    create_objects()
+    create_initial_objects()
+
+
+func create_materials():
+    player_material = StandardMaterial3D.new()
+    player_material.albedo_color = Color(0.08, 0.35, 0.95)
+    player_material.metallic = 0.15
+    player_material.roughness = 0.35
+
+    road_material = StandardMaterial3D.new()
+    road_material.albedo_color = Color(0.10, 0.12, 0.16)
+
+    coin_material = StandardMaterial3D.new()
+    coin_material.albedo_color = Color(1.0, 0.75, 0.05)
+    coin_material.metallic = 0.65
+
+    obstacle_material = StandardMaterial3D.new()
+    obstacle_material.albedo_color = Color(0.95, 0.12, 0.06)
 
 
 func create_world():
-
     var light = DirectionalLight3D.new()
     light.rotation_degrees = Vector3(-45, -30, 0)
     light.light_energy = 1.5
     add_child(light)
 
-    var environment = WorldEnvironment.new()
-    var env = Environment.new()
-    env.background_mode = Environment.BG_SKY
-    env.sky = Sky.new()
-    env.sky.sky_material = ProceduralSkyMaterial.new()
-    env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    env.ambient_light_color = Color(0.55, 0.65, 0.85)
-    environment.environment = env
-    add_child(environment)
+    var environment_node = WorldEnvironment.new()
+    var environment = Environment.new()
+    environment.background_mode = Environment.BG_SKY
 
-    var floor_body = StaticBody3D.new()
-    floor_body.name = "Road"
-    add_child(floor_body)
+    var sky = Sky.new()
+    sky.sky_material = ProceduralSkyMaterial.new()
+    environment.sky = sky
+    environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    environment.ambient_light_color = Color(0.55, 0.65, 0.85)
+    environment.ambient_light_energy = 0.8
 
-    var floor_mesh = MeshInstance3D.new()
-    var box = BoxMesh.new()
-    box.size = Vector3(10, 0.5, 220)
-    floor_mesh.mesh = box
+    environment_node.environment = environment
+    add_child(environment_node)
 
-    var material = StandardMaterial3D.new()
-    material.albedo_color = Color(0.12, 0.14, 0.18)
-    floor_mesh.material_override = material
-    floor_body.add_child(floor_mesh)
+    var road = StaticBody3D.new()
+    road.name = "Road"
+    road.position.z = -90
+    add_child(road)
 
-    var floor_shape = CollisionShape3D.new()
-    var shape = BoxShape3D.new()
-    shape.size = Vector3(10, 0.5, 220)
-    floor_shape.shape = shape
-    floor_body.add_child(floor_shape)
+    var road_mesh = MeshInstance3D.new()
+    var road_box = BoxMesh.new()
+    road_box.size = Vector3(10, 0.5, 220)
+    road_mesh.mesh = road_box
+    road_mesh.material_override = road_material
+    road.add_child(road_mesh)
 
-    floor_body.position.z = -90
+    var road_collision = CollisionShape3D.new()
+    var road_shape = BoxShape3D.new()
+    road_shape.size = Vector3(10, 0.5, 220)
+    road_collision.shape = road_shape
+    road.add_child(road_collision)
 
     for x in [-1.5, 1.5]:
         var line = MeshInstance3D.new()
@@ -305,43 +270,84 @@ func create_world():
 
 
 func create_player():
-
     player = CharacterBody3D.new()
     player.name = "Player"
     player.position = Vector3(0, 0, 0)
     add_child(player)
 
-    var mesh = MeshInstance3D.new()
-    mesh.name = "PlayerMesh"
-
-    var capsule = CapsuleMesh.new()
-    capsule.radius = 0.45
-    capsule.height = normal_height
-    mesh.mesh = capsule
-    mesh.position.y = 0.9
-
-    var player_material = StandardMaterial3D.new()
-    player_material.albedo_color = Color(0.1, 0.55, 1.0)
-    player_material.metallic = 0.2
-    mesh.material_override = player_material
-
-    player.add_child(mesh)
-
     var collision = CollisionShape3D.new()
     collision.name = "PlayerCollision"
 
-    var collision_shape = CapsuleShape3D.new()
-    collision_shape.radius = 0.45
-    collision_shape.height = normal_height
+    var capsule_shape = CapsuleShape3D.new()
+    capsule_shape.radius = 0.42
+    capsule_shape.height = normal_height
 
-    collision.shape = collision_shape
+    collision.shape = capsule_shape
     collision.position.y = 0.9
     player.add_child(collision)
 
+    create_human_model()
+
+
+func add_capsule(parent: Node3D, part_name: String,
+        position: Vector3, size: Vector3):
+    var mesh_node = MeshInstance3D.new()
+    mesh_node.name = part_name
+
+    var mesh = CapsuleMesh.new()
+    mesh.radius = size.x
+    mesh.height = size.y
+    mesh_node.mesh = mesh
+    mesh_node.position = position
+    mesh_node.material_override = player_material
+
+    parent.add_child(mesh_node)
+    return mesh_node
+
+
+func create_human_model():
+    var body = add_capsule(
+        player, "Body", Vector3(0, 1.05, 0),
+        Vector3(0.34, 0.95, 0.34)
+    )
+
+    var head = MeshInstance3D.new()
+    head.name = "Head"
+    var head_mesh = SphereMesh.new()
+    head_mesh.radius = 0.27
+    head_mesh.height = 0.54
+    head.mesh = head_mesh
+    head.position = Vector3(0, 1.85, 0)
+
+    var skin = StandardMaterial3D.new()
+    skin.albedo_color = Color(0.85, 0.62, 0.45)
+    head.material_override = skin
+    player.add_child(head)
+
+    add_capsule(
+        player, "LeftArm", Vector3(-0.48, 1.08, 0),
+        Vector3(0.13, 0.72, 0.13)
+    )
+
+    add_capsule(
+        player, "RightArm", Vector3(0.48, 1.08, 0),
+        Vector3(0.13, 0.72, 0.13)
+    )
+
+    add_capsule(
+        player, "LeftLeg", Vector3(-0.19, 0.35, 0),
+        Vector3(0.16, 0.72, 0.16)
+    )
+
+    add_capsule(
+        player, "RightLeg", Vector3(0.19, 0.35, 0),
+        Vector3(0.16, 0.72, 0.16)
+    )
+
 
 func create_camera():
-
     camera = Camera3D.new()
+    camera.name = "FollowCamera"
     camera.position = Vector3(0, 5, 9)
     camera.fov = 75
     add_child(camera)
@@ -349,30 +355,40 @@ func create_camera():
 
 
 func create_ui():
-
     var layer = CanvasLayer.new()
     add_child(layer)
 
     score_label = Label.new()
     score_label.text = "SCORE: 0"
-    score_label.position = Vector2(25, 25)
+    score_label.position = Vector2(25, 20)
     score_label.add_theme_font_size_override("font_size", 30)
     layer.add_child(score_label)
 
     game_over_label = Label.new()
     game_over_label.text = ""
     game_over_label.set_anchors_preset(Control.PRESET_CENTER)
-    game_over_label.add_theme_font_size_override("font_size", 42)
+    game_over_label.position = Vector2(-150, -80)
+    game_over_label.size = Vector2(300, 120)
+    game_over_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    game_over_label.add_theme_font_size_override("font_size", 36)
     layer.add_child(game_over_label)
 
-    create_button(layer, "LEFT", 0.03, 0.82, 0.15, 0.12, move_left)
-    create_button(layer, "RIGHT", 0.20, 0.82, 0.15, 0.12, move_right)
-    create_button(layer, "JUMP", 0.76, 0.82, 0.20, 0.12, jump)
-    create_button(layer, "SLIDE", 0.76, 0.68, 0.20, 0.11, slide)
+    create_button(layer, "LEFT", 0.03, 0.82, 0.18, 0.96, move_left)
+    create_button(layer, "RIGHT", 0.20, 0.82, 0.35, 0.96, move_right)
+    create_button(layer, "JUMP", 0.77, 0.82, 0.96, 0.96, jump)
+    create_button(layer, "SLIDE", 0.77, 0.66, 0.96, 0.80, slide)
+
+    restart_button = Button.new()
+    restart_button.text = "RESTART"
+    restart_button.set_anchors_preset(Control.PRESET_CENTER)
+    restart_button.position = Vector2(-75, 55)
+    restart_button.size = Vector2(150, 55)
+    restart_button.visible = false
+    restart_button.pressed.connect(restart_game)
+    layer.add_child(restart_button)
 
 
 func create_button(layer, title, left, top, right, bottom, action):
-
     var button = Button.new()
     button.text = title
 
@@ -388,29 +404,28 @@ func create_button(layer, title, left, top, right, bottom, action):
 
     button.add_theme_font_size_override("font_size", 22)
     button.pressed.connect(action)
-
     layer.add_child(button)
 
 
-func create_objects():
-
-    for i in range(1, 35):
-
+func create_initial_objects():
+    for i in range(1, 22):
         var z = -float(i) * 5.5
-        var selected_lane = randomizer.randi_range(-1, 1)
+        spawn_object(z)
 
-        if i % 3 == 0:
-            create_coin(
-                Vector3(selected_lane * lane_width, 1.2, z)
-            )
-        else:
-            create_obstacle(
-                Vector3(selected_lane * lane_width, 0.8, z)
-            )
+    last_spawn_z = -121.0
 
 
-func create_obstacle(pos):
+func spawn_object(z: float):
+    var selected_lane = randomizer.randi_range(-1, 1)
+    var position = Vector3(selected_lane * lane_width, 0, z)
 
+    if randomizer.randf() < 0.38:
+        create_coin(position + Vector3(0, 1.25, 0))
+    else:
+        create_obstacle(position + Vector3(0, 0.8, 0))
+
+
+func create_obstacle(pos: Vector3):
     var obstacle = StaticBody3D.new()
     obstacle.name = "Obstacle"
     obstacle.position = pos
@@ -420,11 +435,7 @@ func create_obstacle(pos):
     var box = BoxMesh.new()
     box.size = Vector3(1.3, 1.6, 1.1)
     mesh.mesh = box
-
-    var material = StandardMaterial3D.new()
-    material.albedo_color = Color(1.0, 0.15, 0.08)
-    mesh.material_override = material
-
+    mesh.material_override = obstacle_material
     obstacle.add_child(mesh)
 
     var collision = CollisionShape3D.new()
@@ -434,11 +445,12 @@ func create_obstacle(pos):
     obstacle.add_child(collision)
 
 
-func create_coin(pos):
-
+func create_coin(pos: Vector3):
     var coin = Area3D.new()
-    coin.position = pos
     coin.name = "Coin"
+    coin.position = pos
+    coin.collision_layer = 2
+    coin.collision_mask = 1
     add_child(coin)
 
     var mesh = MeshInstance3D.new()
@@ -448,12 +460,7 @@ func create_coin(pos):
     cylinder.height = 0.12
     mesh.mesh = cylinder
     mesh.rotation.x = deg_to_rad(90)
-
-    var material = StandardMaterial3D.new()
-    material.albedo_color = Color(1, 0.8, 0.05)
-    material.metallic = 0.7
-    mesh.material_override = material
-
+    mesh.material_override = coin_material
     coin.add_child(mesh)
 
     var collision = CollisionShape3D.new()
@@ -464,33 +471,29 @@ func create_coin(pos):
 
     coin.body_entered.connect(
         func(body):
-            if body == player:
+            if body == player and not game_over:
                 score += 10
-                score_label.text = "SCORE: " + str(score)
+                update_score()
                 coin.queue_free()
     )
 
 
 func move_left():
-
     if not game_over:
         lane = max(-1, lane - 1)
 
 
 func move_right():
-
     if not game_over:
         lane = min(1, lane + 1)
 
 
 func jump():
-
     if not game_over and player.is_on_floor():
         player.velocity.y = jump_power
 
 
 func slide():
-
     if game_over or sliding:
         return
 
@@ -498,14 +501,33 @@ func slide():
     slide_timer = 0.8
 
     var collision = player.get_node("PlayerCollision")
-    collision.shape.height = 1.0
+    var shape = CapsuleShape3D.new()
+    shape.radius = 0.42
+    shape.height = 1.0
+    collision.shape = shape
     collision.position.y = 0.5
 
-    player.get_node("PlayerMesh").scale.y = 0.55
+    player.get_node("Body").scale.y = 0.6
+
+
+func finish_slide():
+    sliding = false
+
+    var collision = player.get_node("PlayerCollision")
+    var shape = CapsuleShape3D.new()
+    shape.radius = 0.42
+    shape.height = normal_height
+    collision.shape = shape
+    collision.position.y = 0.9
+
+    player.get_node("Body").scale.y = 1.0
+
+
+func update_score():
+    score_label.text = "SCORE: " + str(score)
 
 
 func _physics_process(delta):
-
     if game_over:
         return
 
@@ -516,9 +538,8 @@ func _physics_process(delta):
 
     player.velocity.z = -speed
 
-    var target_x = lane * lane_width
-
-    player.velocity.x = (target_x - player.position.x) * 9.0
+    var target_x = float(lane) * lane_width
+    player.velocity.x = (target_x - player.position.x) * 10.0
 
     player.move_and_slide()
 
@@ -530,30 +551,47 @@ func _physics_process(delta):
 
     if sliding:
         slide_timer -= delta
-
         if slide_timer <= 0:
-            sliding = false
-            var shape = player.get_node("PlayerCollision")
-            shape.shape.height = normal_height
-            shape.position.y = 0.9
-            player.get_node("PlayerMesh").scale.y = 1.0
+            finish_slide()
 
     camera.position = player.position + Vector3(0, 5, 9)
-    camera.look_at(player.position + Vector3(0, 1, -5), Vector3.UP)
+    camera.look_at(
+        player.position + Vector3(0, 1, -5),
+        Vector3.UP
+    )
 
     score += int(speed * delta)
-    score_label.text = "SCORE: " + str(score)
+    update_score()
+
+    if player.position.z < last_spawn_z + 65:
+        for i in range(1, 9):
+            last_spawn_z -= 5.5
+            spawn_object(last_spawn_z)
+
+    clean_old_objects()
+
+
+func clean_old_objects():
+    for child in get_children():
+        if child is Node3D and (
+            child.name == "Coin" or child.name == "Obstacle"
+        ):
+            if child.global_position.z > player.global_position.z + 12:
+                child.queue_free()
 
 
 func end_game():
-
     game_over = true
     game_over_label.text = "GAME OVER\nSCORE: " + str(score)
+    restart_button.visible = true
+
+
+func restart_game():
+    get_tree().reload_current_scene()
 
 
 func _unhandled_input(event):
-
-    if event is InputEventKey and event.pressed:
+    if event is InputEventKey and event.pressed and not event.echo:
         if event.keycode == KEY_LEFT:
             move_left()
         elif event.keycode == KEY_RIGHT:
@@ -565,13 +603,8 @@ func _unhandled_input(event):
 '''
 
 
-# -----------------------------
-# DOWNLOAD PROJECT
-# -----------------------------
-
 @app.post("/download-project")
 def download_project(data: GameIdea):
-
     idea = data.idea.strip()
 
     if not idea:
@@ -584,48 +617,48 @@ def download_project(data: GameIdea):
         r"[^a-zA-Z0-9_-]+",
         "_",
         idea[:35]
-    ).strip("_") or "RK_3D_Game"
+    ).strip("_") or "RK_AI_3D_Game"
 
     files = {
         "project.godot": get_project_file(),
         "main.tscn": get_scene_file(),
         "main.gd": get_game_script(),
         "README.txt": f"""
-RK AI GAME STUDIO V1.0
+RK AI GAME STUDIO V2.0
 
 Game idea:
 {idea}
 
-Generated project:
-Godot 4 - 3D Endless Runner Starter
+Engine:
+Godot 4.8
 
-Features:
-- 3D player capsule
-- Third person camera following
-- Android touch buttons
-- Keyboard controls
+Included features:
+- Procedural 3D human-style player
+- Third-person following camera
+- Three lane movement
 - Jump and slide
-- Obstacles
+- Endless road object spawning
 - Collectible coins
+- Obstacles and collision
 - Score system
-- Game over detection
+- Game over and restart
+- Mobile touch controls
+- Keyboard controls
 
-HOW TO RUN:
+HOW TO OPEN:
 
-1. Extract this ZIP.
-2. Open Godot 4.
-3. Select Import.
-4. Choose project.godot.
-5. Run the main scene.
+1. Extract the ZIP file.
+2. Open Godot 4.8.
+3. Select Import Existing Project.
+4. Select this folder's project.godot.
+5. Open the project and press Play.
 
 IMPORTANT:
-
 This is a procedural 3D starter game.
-The player is a placeholder capsule, not a realistic
-human model. Other game genres and advanced AI assets
-require additional generator modules.
+The human-style character is built from 3D shapes.
+It is not a photorealistic human or an imported GLB model.
 
-Android export requires Godot Android export templates
+Android APK export requires Godot export templates
 and the required Android build tools.
 """
     }
@@ -638,7 +671,6 @@ and the required Android build tools.
             "w",
             zipfile.ZIP_DEFLATED
         ) as archive:
-
             for filename, content in files.items():
                 archive.writestr(
                     f"{safe_name}/{filename}",
