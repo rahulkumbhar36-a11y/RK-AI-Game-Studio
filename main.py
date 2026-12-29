@@ -8,6 +8,9 @@ import tempfile
 import zipfile
 import re
 import json
+import os
+import urllib.request
+import urllib.error
 
 app = FastAPI(
     title="RK AI Universal 3D Game Studio",
@@ -854,4 +857,67 @@ def export_status():
             "Android SDK, and signing configuration."
         )
     }
+    @app.post("/start-build")
+def start_build(request: GameRequest):
+
+    if not request.idea.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Game idea is required"
+        )
+
+    github_token = os.getenv("GH_TOKEN")
+
+    if not github_token:
+        raise HTTPException(
+            status_code=500,
+            detail="GitHub token is not configured on server."
+        )
+
+    url = (
+        "https://api.github.com/repos/"
+        "rahulkumbhar36-a11y/RK-AI-Game-Studio/"
+        "actions/workflows/android-build.yml/dispatches"
+    )
+
+    payload = {
+        "ref": "main",
+        "inputs": {
+            "idea": request.idea,
+            "game_type": detect_game_type(
+                request.idea,
+                request.game_type
+            )
+        }
+    }
+
+    data = json.dumps(payload).encode("utf-8")
+
+    req = urllib.request.Request(
+        url,
+        data=data,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "Authorization": f"Bearer {github_token}",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "Content-Type": "application/json"
+        },
+        method="POST"
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=30) as response:
+            if response.status == 204:
+                return {
+                    "success": True,
+                    "message": "GitHub APK build started successfully.",
+                    "game_type": payload["inputs"]["game_type"]
+                }
+
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode("utf-8", errors="replace")
+        raise HTTPException(status_code=error.code, detail=detail)
+
+    except Exception as error:
+        raise HTTPException(status_code=500, detail=str(error))
     
