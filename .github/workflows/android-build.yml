@@ -137,14 +137,15 @@ jobs:
           godot --headless --editor \
             --path "$PROJECT_DIR" --quit
 
-      - name: Export Android APK
+            - name: Export Android APK
         run: |
           mkdir -p "$PROJECT_DIR/build"
+          cd "$PROJECT_DIR"
 
           godot --headless \
             --path "$PROJECT_DIR" \
             --export-debug "Android" \
-            "$PROJECT_DIR/build/RK-Generated-Game.apk"
+            "build/RK-Generated-Game.apk"
 
           test -s "$PROJECT_DIR/build/RK-Generated-Game.apk"
 
