@@ -1,5 +1,4 @@
-
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, UploadFile, File, Header
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from pathlib import Path
@@ -11,12 +10,37 @@ import json
 import os
 import urllib.request
 import urllib.error
+import secrets
+
 
 app = FastAPI(
     title="RK AI Universal 3D Game Studio",
-    version="4.0.0",
-    description="3D game generation and customization platform"
+    version="5.0.0",
+    description="3D game generation, Android APK build and delivery platform"
 )
+
+
+# ==========================================
+# APK STORAGE
+# ==========================================
+
+APK_FOLDER = Path("/tmp/rk_ai_game_apks")
+APK_FOLDER.mkdir(parents=True, exist_ok=True)
+
+APK_FILE = APK_FOLDER / "RK-Generated-Game.apk"
+APK_STATUS_FILE = APK_FOLDER / "build_status.json"
+
+
+def save_build_status(status: str, message: str):
+
+    APK_STATUS_FILE.write_text(
+        json.dumps({
+            "status": status,
+            "message": message,
+            "apk_available": APK_FILE.exists()
+        }),
+        encoding="utf-8"
+    )
 
 
 # ==========================================
@@ -77,7 +101,7 @@ def make_project_name(idea: str):
     name = re.sub(r"[^a-zA-Z0-9]+", "_", idea)
     name = name.strip("_")
 
-    return (name[:45] or "RK_3D_Game")
+    return name[:45] or "RK_3D_Game"
 
 
 def clean_color(value: str, default: str):
@@ -95,10 +119,8 @@ def clean_color(value: str, default: str):
 def apply_text_edits(idea: str, settings: GameSettings):
 
     text = idea.lower()
-
     data = settings.model_dump()
 
-    # Player color
     colors = {
         "red": "#FF3030",
         "blue": "#168CFF",
@@ -114,14 +136,12 @@ def apply_text_edits(idea: str, settings: GameSettings):
         if f"player {name}" in text or f"{name} player" in text:
             data["player_color"] = color
 
-    # Speed
     if "very fast" in text or "increase speed" in text:
         data["game_speed"] = min(30, data["game_speed"] + 5)
 
     elif "slow" in text or "decrease speed" in text:
         data["game_speed"] = max(3, data["game_speed"] - 4)
 
-    # Difficulty
     if "easy" in text:
         data["difficulty"] = "easy"
         data["obstacle_density"] = 3
@@ -130,21 +150,18 @@ def apply_text_edits(idea: str, settings: GameSettings):
         data["difficulty"] = "hard"
         data["obstacle_density"] = 9
 
-    # Coins
     if "more coins" in text:
         data["coin_density"] = 12
 
     elif "fewer coins" in text:
         data["coin_density"] = 2
 
-    # Obstacles
     if "more obstacles" in text:
         data["obstacle_density"] = 12
 
     elif "fewer obstacles" in text:
         data["obstacle_density"] = 2
 
-    # Environment
     if "night" in text:
         data["environment"] = "night"
 
@@ -165,17 +182,9 @@ def generate_gdscript(game_type: str, settings: GameSettings):
 
     data = settings.model_dump()
 
-    player_color = clean_color(
-        data["player_color"], "#168CFF"
-    )
-
-    obstacle_color = clean_color(
-        data["obstacle_color"], "#FF3030"
-    )
-
-    coin_color = clean_color(
-        data["coin_color"], "#FFD700"
-    )
+    player_color = clean_color(data["player_color"], "#168CFF")
+    obstacle_color = clean_color(data["obstacle_color"], "#FF3030")
+    coin_color = clean_color(data["coin_color"], "#FFD700")
 
     return f'''
 extends Node3D
@@ -201,7 +210,6 @@ var message_label
 
 var score = 0
 var game_over = false
-var vertical_speed = 0.0
 var spawn_timer = 0.0
 
 var held = {{
@@ -221,7 +229,6 @@ var rng = RandomNumberGenerator.new()
 func _ready():
 
     rng.randomize()
-
     create_environment()
     create_player()
     create_camera()
@@ -354,13 +361,11 @@ func create_ui():
     score_label.text = "SCORE: 0"
     score_label.position = Vector2(20, 20)
     score_label.add_theme_font_size_override("font_size", 26)
-
     layer.add_child(score_label)
 
     message_label = Label.new()
     message_label.position = Vector2(20, 60)
     message_label.add_theme_font_size_override("font_size", 24)
-
     layer.add_child(message_label)
 
     var controls = HBoxContainer.new()
@@ -461,14 +466,6 @@ func update_runner(delta, horizontal):
 
 func update_racing(delta, horizontal):
 
-    var speed_factor = 1.0
-
-    if held["down"]:
-        speed_factor = 0.5
-
-    if held["up"]:
-        speed_factor = 1.5
-
     player.velocity.x = horizontal * 11.0
     player.velocity.z = 0
 
@@ -506,11 +503,7 @@ func update_world(delta):
     if spawn_timer <= 0:
 
         spawn_object(-50.0)
-
-        spawn_timer = max(
-            0.4,
-            2.0 / float(obstacle_density)
-        )
+        spawn_timer = max(0.4, 2.0 / float(obstacle_density))
 
     camera.global_position = camera.global_position.lerp(
         player.global_position + Vector3(0, 5, 9),
@@ -531,8 +524,8 @@ func spawn_object(z_position):
         x_position = rng.randf_range(-8.0, 8.0)
 
     var obj = MeshInstance3D.new()
-
     var mesh = BoxMesh.new()
+
     mesh.size = Vector3(1.2, 1.5, 1.2)
 
     obj.mesh = mesh
@@ -625,11 +618,7 @@ func restart_game():
 
 def build_project(request: GameRequest, output_folder: Path):
 
-    game_type = detect_game_type(
-        request.idea,
-        request.game_type
-    )
-
+    game_type = detect_game_type(request.idea, request.game_type)
     project_name = make_project_name(request.idea)
 
     output_folder.mkdir(parents=True, exist_ok=True)
@@ -659,10 +648,7 @@ script = ExtResource("1")
         encoding="utf-8"
     )
 
-    script = generate_gdscript(
-        game_type,
-        request.settings
-    )
+    script = generate_gdscript(game_type, request.settings)
 
     (output_folder / "main.gd").write_text(
         script,
@@ -670,7 +656,7 @@ script = ExtResource("1")
     )
 
     (output_folder / "README.txt").write_text(
-        f'''RK AI UNIVERSAL 3D GAME STUDIO V4.0
+        f'''RK AI UNIVERSAL 3D GAME STUDIO V5.0
 
 Game idea:
 {request.idea}
@@ -713,10 +699,7 @@ def create_project_zip(request: GameRequest):
     temp_dir = Path(tempfile.mkdtemp(prefix="rk_game_"))
     project_dir = temp_dir / "project"
 
-    project_name, game_type = build_project(
-        request,
-        project_dir
-    )
+    project_name, game_type = build_project(request, project_dir)
 
     zip_path = temp_dir / f"{project_name}.zip"
 
@@ -739,7 +722,7 @@ def create_project_zip(request: GameRequest):
 
 
 # ==========================================
-# API ENDPOINTS
+# BASIC API
 # ==========================================
 
 @app.get("/")
@@ -747,19 +730,18 @@ def home():
 
     return {
         "service": "RK AI Universal 3D Game Studio",
-        "version": "4.0.0",
+        "version": "5.0.0",
         "engine": "Godot 4.8",
         "status": "online",
-        "generators": [
-            "Runner 3D",
-            "Racing 3D",
-            "Space 3D"
-        ],
+        "generators": ["Runner 3D", "Racing 3D", "Space 3D"],
         "features": [
             "Game generation",
             "Text editing",
             "Settings editing",
-            "Project ZIP export"
+            "Project ZIP export",
+            "GitHub APK build trigger",
+            "APK upload and download",
+            "Build status"
         ]
     }
 
@@ -769,23 +751,21 @@ def health():
 
     return {
         "status": "healthy",
-        "version": "4.0.0"
+        "version": "5.0.0"
     }
 
+
+# ==========================================
+# CREATE GAME
+# ==========================================
 
 @app.post("/create-game")
 def create_game(request: GameRequest):
 
     if not request.idea.strip():
-        raise HTTPException(
-            status_code=400,
-            detail="Game idea is required"
-        )
+        raise HTTPException(status_code=400, detail="Game idea is required")
 
-    game_type = detect_game_type(
-        request.idea,
-        request.game_type
-    )
+    game_type = detect_game_type(request.idea, request.game_type)
 
     return {
         "success": True,
@@ -798,6 +778,10 @@ def create_game(request: GameRequest):
     }
 
 
+# ==========================================
+# MODIFY GAME
+# ==========================================
+
 @app.post("/modify-game")
 def modify_game(request: GameRequest):
 
@@ -807,34 +791,28 @@ def modify_game(request: GameRequest):
             detail="Modification instructions are required"
         )
 
-    updated_settings = apply_text_edits(
-        request.idea,
-        request.settings
-    )
+    updated_settings = apply_text_edits(request.idea, request.settings)
 
-    game_type = detect_game_type(
-        request.idea,
-        request.game_type
-    )
+    game_type = detect_game_type(request.idea, request.game_type)
 
     return {
         "success": True,
         "game_type": game_type,
         "message": "Game settings updated.",
         "updated_settings": updated_settings.model_dump(),
-        "download_endpoint": "/download-project",
-        "note": "Send the returned settings with the project request to generate the updated ZIP."
+        "download_endpoint": "/download-project"
     }
 
+
+# ==========================================
+# PROJECT ZIP DOWNLOAD
+# ==========================================
 
 @app.post("/download-project")
 def download_project(request: GameRequest):
 
     if not request.idea.strip():
-        raise HTTPException(
-            status_code=400,
-            detail="Game idea is required"
-        )
+        raise HTTPException(status_code=400, detail="Game idea is required")
 
     zip_path, project_name, game_type = create_project_zip(request)
 
@@ -845,33 +823,22 @@ def download_project(request: GameRequest):
     )
 
 
-@app.get("/export-status")
-def export_status():
+# ==========================================
+# START GITHUB APK BUILD
+# ==========================================
 
-    return {
-        "apk_export": "not_configured",
-        "aab_export": "not_configured",
-        "project_zip": "available",
-        "message": (
-            "Android export requires Godot export templates, "
-            "Android SDK, and signing configuration."
-        )
-    }
-    @app.post("/start-build")
+@app.post("/start-build")
 def start_build(request: GameRequest):
 
     if not request.idea.strip():
-        raise HTTPException(
-            status_code=400,
-            detail="Game idea is required"
-        )
+        raise HTTPException(status_code=400, detail="Game idea is required")
 
     github_token = os.getenv("GH_TOKEN")
 
     if not github_token:
         raise HTTPException(
             status_code=500,
-            detail="GitHub token is not configured on server."
+            detail="GitHub token is not configured."
         )
 
     url = (
@@ -906,18 +873,201 @@ def start_build(request: GameRequest):
     )
 
     try:
+
         with urllib.request.urlopen(req, timeout=30) as response:
+
             if response.status == 204:
+
+                save_build_status(
+                    "building",
+                    "GitHub has accepted the APK build request."
+                )
+
                 return {
                     "success": True,
-                    "message": "GitHub APK build started successfully.",
+                    "message": "GitHub APK build started.",
                     "game_type": payload["inputs"]["game_type"]
                 }
 
+            raise HTTPException(
+                status_code=502,
+                detail="Unexpected GitHub response."
+            )
+
     except urllib.error.HTTPError as error:
+
         detail = error.read().decode("utf-8", errors="replace")
-        raise HTTPException(status_code=error.code, detail=detail)
+
+        raise HTTPException(
+            status_code=error.code,
+            detail=detail
+        )
+
+    except urllib.error.URLError as error:
+
+        raise HTTPException(
+            status_code=502,
+            detail=f"GitHub connection failed: {error}"
+        )
+
+
+# ==========================================
+# APK UPLOAD FROM GITHUB
+# ==========================================
+
+@app.post("/upload-apk")
+async def upload_apk(
+    file: UploadFile = File(...),
+    x_upload_token: str = Header(default="")
+):
+
+    upload_token = os.getenv("APK_UPLOAD_TOKEN")
+
+    if not upload_token:
+        raise HTTPException(
+            status_code=500,
+            detail="APK upload token is not configured."
+        )
+
+    if not secrets.compare_digest(x_upload_token, upload_token):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid upload token."
+        )
+
+    if not file.filename or not file.filename.lower().endswith(".apk"):
+        raise HTTPException(
+            status_code=400,
+            detail="Only APK files are accepted."
+        )
+
+    temp_file = APK_FOLDER / "upload.tmp"
+
+    try:
+
+        total_size = 0
+        max_size = 200 * 1024 * 1024
+
+        with temp_file.open("wb") as destination:
+
+            while True:
+
+                chunk = await file.read(1024 * 1024)
+
+                if not chunk:
+                    break
+
+                total_size += len(chunk)
+
+                if total_size > max_size:
+                    raise HTTPException(
+                        status_code=413,
+                        detail="APK exceeds the 200 MB upload limit."
+                    )
+
+                destination.write(chunk)
+
+        if total_size == 0:
+            raise HTTPException(
+                status_code=400,
+                detail="Uploaded APK is empty."
+            )
+
+        temp_file.replace(APK_FILE)
+
+        save_build_status(
+            "completed",
+            "APK uploaded successfully."
+        )
+
+        return {
+            "success": True,
+            "message": "APK delivered successfully.",
+            "download_endpoint": "/download-apk"
+        }
+
+    except HTTPException:
+        temp_file.unlink(missing_ok=True)
+        raise
 
     except Exception as error:
-        raise HTTPException(status_code=500, detail=str(error))
-    
+
+        temp_file.unlink(missing_ok=True)
+
+        raise HTTPException(
+            status_code=500,
+            detail=f"APK upload failed: {error}"
+        )
+
+    finally:
+        await file.close()
+
+
+# ==========================================
+# APK BUILD STATUS
+# ==========================================
+
+@app.get("/build-status")
+def get_build_status():
+
+    if not APK_STATUS_FILE.exists():
+
+        return {
+            "status": "waiting",
+            "apk_available": False,
+            "message": "No APK build has been delivered yet."
+        }
+
+    try:
+
+        data = json.loads(
+            APK_STATUS_FILE.read_text(encoding="utf-8")
+        )
+
+        data["apk_available"] = APK_FILE.exists()
+
+        return data
+
+    except Exception:
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to read build status."
+        )
+
+
+# ==========================================
+# APK DOWNLOAD
+# ==========================================
+
+@app.get("/download-apk")
+def download_apk():
+
+    if not APK_FILE.exists():
+
+        raise HTTPException(
+            status_code=404,
+            detail="APK is not available yet."
+        )
+
+    return FileResponse(
+        path=str(APK_FILE),
+        filename="RK-Generated-Game.apk",
+        media_type="application/vnd.android.package-archive"
+    )
+
+
+# ==========================================
+# EXPORT STATUS
+# ==========================================
+
+@app.get("/export-status")
+def export_status():
+
+    return {
+        "apk_export": "available" if APK_FILE.exists() else "waiting_for_build",
+        "aab_export": "not_configured",
+        "project_zip": "available",
+        "apk_download_endpoint": "/download-apk",
+        "build_status_endpoint": "/build-status"
+    }
