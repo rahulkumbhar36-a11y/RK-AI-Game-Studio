@@ -45,15 +45,9 @@ jobs:
           wget -q \
             https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip \
             -O godot.zip
-
           unzip -q godot.zip -d godot
-
           chmod +x godot/Godot_v4.8-stable_linux.x86_64
-
-          ln -s \
-            "$GITHUB_WORKSPACE/godot/Godot_v4.8-stable_linux.x86_64" \
-            "$GITHUB_WORKSPACE/godot/godot"
-
+          ln -s "$GITHUB_WORKSPACE/godot/Godot_v4.8-stable_linux.x86_64" "$GITHUB_WORKSPACE/godot/godot"
           echo "$GITHUB_WORKSPACE/godot" >> "$GITHUB_PATH"
 
       - name: Download Android export templates
@@ -61,11 +55,8 @@ jobs:
           wget -q \
             https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz \
             -O templates.tpz
-
           mkdir -p "$HOME/.local/share/godot/export_templates/4.8.stable"
-
           unzip -q templates.tpz -d template_files
-
           find template_files -type f -exec cp {} \
             "$HOME/.local/share/godot/export_templates/4.8.stable/" \;
 
@@ -76,18 +67,15 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y jq
-
           jq -n \
             --arg idea "$GAME_IDEA" \
             --arg game_type "$GAME_TYPE" \
             '{idea:$idea,game_type:$game_type}' > request.json
-
           curl -L -f \
             -H "Content-Type: application/json" \
             --data-binary @request.json \
             https://rk-ai-game-studio.onrender.com/download-project \
             -o project.zip
-
           mkdir extracted-game
           unzip -q project.zip -d extracted-game
 
@@ -96,14 +84,11 @@ jobs:
         run: |
           PROJECT_FILE=$(find extracted-game \
             -name project.godot -type f | head -n 1)
-
           if [ -z "$PROJECT_FILE" ]; then
             echo "Godot project not found"
             exit 1
           fi
-
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
-
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
 
@@ -137,16 +122,14 @@ jobs:
           godot --headless --editor \
             --path "$PROJECT_DIR" --quit
 
-            - name: Export Android APK
+      - name: Export Android APK
         run: |
           mkdir -p "$PROJECT_DIR/build"
           cd "$PROJECT_DIR"
-
           godot --headless \
             --path "$PROJECT_DIR" \
             --export-debug "Android" \
             "build/RK-Generated-Game.apk"
-
           test -s "$PROJECT_DIR/build/RK-Generated-Game.apk"
 
       - name: Upload APK Artifact
@@ -164,11 +147,9 @@ jobs:
             echo "APK_UPLOAD_TOKEN secret is missing"
             exit 1
           fi
-
           curl -f -X POST \
             -H "X-Upload-Token: $APK_UPLOAD_TOKEN" \
             -F "file=@$PROJECT_DIR/build/RK-Generated-Game.apk" \
             https://rk-ai-game-studio.onrender.com/upload-apk
-
           echo "APK delivery completed"
           
