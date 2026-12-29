@@ -616,6 +616,7 @@ func restart_game():
 # GODOT PROJECT BUILDER
 # ==========================================
 
+
 def build_project(request: GameRequest, output_folder: Path):
 
     game_type = detect_game_type(request.idea, request.game_type)
@@ -633,6 +634,7 @@ run/main_scene="res://main.tscn"
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
 ''',
         encoding="utf-8"
     )
@@ -656,7 +658,7 @@ script = ExtResource("1")
     )
 
     (output_folder / "README.txt").write_text(
-        f'''RK AI UNIVERSAL 3D GAME STUDIO V5.0
+        f'''RK AI UNIVERSAL 3D GAME STUDIO V5.1
 
 Game idea:
 {request.idea}
@@ -676,7 +678,7 @@ Features:
 - Obstacles
 - Collectible coins
 - Restart system
-- Custom game settings
+- Android ETC2/ASTC texture compression
 
 Settings:
 {request.settings.model_dump_json(indent=2)}
@@ -688,6 +690,7 @@ Import and test before publishing.
     )
 
     return project_name, game_type
+    
 
 
 # ==========================================
