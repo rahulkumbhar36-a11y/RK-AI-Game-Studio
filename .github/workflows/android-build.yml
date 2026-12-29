@@ -45,15 +45,11 @@ jobs:
           wget -q \
             https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip \
             -O godot.zip
-
           unzip -q godot.zip -d godot
-
           chmod +x godot/Godot_v4.8-stable_linux.x86_64
-
           ln -s \
             "$GITHUB_WORKSPACE/godot/Godot_v4.8-stable_linux.x86_64" \
             "$GITHUB_WORKSPACE/godot/godot"
-
           echo "$GITHUB_WORKSPACE/godot" >> "$GITHUB_PATH"
 
       - name: Download Android export templates
@@ -61,11 +57,8 @@ jobs:
           wget -q \
             https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz \
             -O templates.tpz
-
           mkdir -p "$HOME/.local/share/godot/export_templates/4.8.stable"
-
           unzip -q templates.tpz -d template_files
-
           find template_files -type f -exec cp {} \
             "$HOME/.local/share/godot/export_templates/4.8.stable/" \;
 
@@ -89,7 +82,6 @@ jobs:
             -o project.zip
 
           mkdir -p "$GITHUB_WORKSPACE/extracted-game"
-
           unzip -q project.zip \
             -d "$GITHUB_WORKSPACE/extracted-game"
 
@@ -106,10 +98,8 @@ jobs:
           fi
 
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
-
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-
           echo "Godot project found at: $PROJECT_DIR"
 
       - name: Create Android export preset
@@ -153,8 +143,6 @@ jobs:
 
           test -s "$PROJECT_DIR/build/RK-Generated-Game.apk"
 
-          echo "APK export successful"
-
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
@@ -171,10 +159,10 @@ jobs:
             exit 1
           fi
 
-          curl -f -X POST \
+          curl -sS \
+            -w "\nHTTP_STATUS=%{http_code}\n" \
+            -X POST \
             -H "X-Upload-Token: $APK_UPLOAD_TOKEN" \
             -F "file=@$PROJECT_DIR/build/RK-Generated-Game.apk" \
             https://rk-ai-game-studio.onrender.com/upload-apk
-
-          echo "APK delivery completed"
-          
+            
