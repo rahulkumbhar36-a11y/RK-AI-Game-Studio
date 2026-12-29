@@ -84,6 +84,7 @@ jobs:
           unzip -q project.zip -d extracted-game
 
       - name: Find project
+        id: find-project
         run: |
           PROJECT_FILE=$(find extracted-game \
             -name project.godot -type f | head -n 1)
@@ -93,13 +94,15 @@ jobs:
             exit 1
           fi
 
-          echo "PROJECT_DIR=$(dirname "$PROJECT_FILE")" >> "$GITHUB_ENV"
+          PROJECT_DIR=$(dirname "$PROJECT_FILE")
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
 
       - name: Create Android export preset
         run: |
           cat > "$PROJECT_DIR/export_presets.cfg" <<'EOF'
           [preset.0]
-
           name="Android"
           platform="Android"
           runnable=true
@@ -107,15 +110,14 @@ jobs:
           export_filter="all_resources"
           include_filter=""
           exclude_filter=""
-          export_path="build/RK-Run-3D.apk"
+          export_path="build/RK-Generated-Game.apk"
 
           [preset.0.options]
-
           custom_template/debug=""
           custom_template/release=""
           gradle_build/use_gradle_build=false
           package/unique_name="com.rahulkumbhar.rkairunner3d"
-          package/name="RK Run 3D"
+          package/name="RK Generated Game"
           version/code=1
           version/name="1.0"
           architectures/armeabi-v7a=false
@@ -127,22 +129,22 @@ jobs:
           godot --headless --editor \
             --path "$PROJECT_DIR" --quit
 
-      - name: Export Android Debug APK
+      - name: Export Android APK
         run: |
           mkdir -p "$PROJECT_DIR/build"
 
           godot --headless \
             --path "$PROJECT_DIR" \
             --export-debug "Android" \
-            "$PROJECT_DIR/build/RK-Run-3D.apk"
+            "$PROJECT_DIR/build/RK-Generated-Game.apk"
 
-          test -s "$PROJECT_DIR/build/RK-Run-3D.apk"
+          test -s "$PROJECT_DIR/build/RK-Generated-Game.apk"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: RK-Run-3D-APK
-          path: ${{ env.PROJECT_DIR }}/build/RK-Run-3D.apk
+          name: RK-Generated-Game-APK
+          path: ${{ steps.find-project.outputs.project_dir }}/build/RK-Generated-Game.apk
           if-no-files-found: error
 
       - name: Deliver APK to Render
@@ -156,7 +158,7 @@ jobs:
 
           curl -f -X POST \
             -H "X-Upload-Token: $APK_UPLOAD_TOKEN" \
-            -F "file=@$PROJECT_DIR/build/RK-Run-3D.apk" \
+            -F "file=@$PROJECT_DIR/build/RK-Generated-Game.apk" \
             https://rk-ai-game-studio.onrender.com/upload-apk
 
           echo "APK delivery completed"
