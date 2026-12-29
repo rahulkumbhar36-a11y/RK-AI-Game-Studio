@@ -1,3 +1,4 @@
+
 name: RK AI Game Android Build
 
 on:
@@ -28,6 +29,8 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: ''
 
       - name: Install Android SDK components
         run: |
@@ -167,3 +170,4 @@ jobs:
             https://rk-ai-game-studio.onrender.com/upload-apk
 
           echo "APK delivery completed"
+          
