@@ -5,35 +5,32 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  prepare:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Setup Godot
-        uses: chickensoft-games/setup-godot@v2
-        with:
-          version: 4.4.1
-          use-dotnet: false
-
-      - name: Install Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Godot Android export templates
+      - name: Extract game project
         run: |
-          mkdir -p ~/.config/godot
-          godot --headless --editor --quit || true
+          mkdir -p extracted-game
+          unzip -q game-project.zip -d extracted-game
 
-      - name: Check project
+      - name: Find Godot project
         run: |
-          find . -name project.godot
-          echo "Godot project check complete"
+          PROJECT_FILE=$(find extracted-game -name project.godot -type f | head -n 1)
+
+          if [ -z "$PROJECT_FILE" ]; then
+            echo "ERROR: project.godot not found"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$PROJECT_FILE")
+          echo "Godot project found: $PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Show project files
+        run: |
+          ls -la "$PROJECT_DIR"
           
