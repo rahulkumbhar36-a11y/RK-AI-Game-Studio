@@ -6,26 +6,29 @@ on:
 
 jobs:
   prepare:
-    name: Extract and Check Godot Project
+    name: Download and Check Godot Project
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Check ZIP file
+      - name: Download Godot project from RK AI backend
         run: |
-          if [ ! -f "simple_car_racing_game_pack.zip" ]; then
-            echo "ERROR: Game ZIP not found!"
-            echo "Repository files:"
-            ls -la
-            exit 1
-          fi
+          curl -L -f \
+            -H "accept: */*" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "idea": "Create a 3D endless runner game",
+              "game_type": "runner"
+            }' \
+            "https://rk-ai-game-studio.onrender.com/download-project" \
+            -o godot_runner_project.zip
 
-      - name: Extract game project
+          echo "Godot ZIP downloaded"
+          ls -lh godot_runner_project.zip
+
+      - name: Extract Godot project
         run: |
           mkdir -p extracted-game
-          unzip -q simple_car_racing_game_pack.zip -d extracted-game
+          unzip -q godot_runner_project.zip -d extracted-game
 
       - name: Find Godot project
         run: |
@@ -33,14 +36,12 @@ jobs:
             -name project.godot -type f | head -n 1)
 
           if [ -z "$PROJECT_FILE" ]; then
-            echo "ERROR: project.godot not found in ZIP"
-            echo "Extracted files:"
+            echo "ERROR: project.godot not found!"
             find extracted-game -maxdepth 4 -type f
             exit 1
           fi
 
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
-
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
           echo "Godot project found!"
@@ -48,16 +49,13 @@ jobs:
 
       - name: Check Android export configuration
         run: |
-          echo "Checking export configuration..."
-
           if [ -f "$PROJECT_DIR/export_presets.cfg" ]; then
             echo "Export presets found."
           else
             echo "Android export presets are not configured yet."
-            echo "APK/AAB export is not ready."
           fi
 
-      - name: Upload extracted project
+      - name: Upload Godot project artifact
         uses: actions/upload-artifact@v4
         with:
           name: RK-Godot-Project
