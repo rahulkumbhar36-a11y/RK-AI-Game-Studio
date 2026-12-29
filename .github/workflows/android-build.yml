@@ -44,7 +44,12 @@ jobs:
             -O godot.zip
 
           unzip -q godot.zip -d godot
+
           chmod +x godot/Godot_v4.8-stable_linux.x86_64
+
+          ln -s \
+            "$GITHUB_WORKSPACE/godot/Godot_v4.8-stable_linux.x86_64" \
+            "$GITHUB_WORKSPACE/godot/godot"
 
           echo "$GITHUB_WORKSPACE/godot" >> "$GITHUB_PATH"
 
