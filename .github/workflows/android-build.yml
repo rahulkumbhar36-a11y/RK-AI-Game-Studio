@@ -5,60 +5,120 @@ on:
   workflow_dispatch:
 
 jobs:
-  prepare:
-    name: Download and Check Godot Project
+  build:
+    name: Build RK Runner Android APK
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download Godot project from RK AI backend
+      - name: Install Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components
+        run: |
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-36" \
+            "build-tools;36.1.0" \
+            "ndk;29.0.14206865"
+
+      - name: Download Godot 4.8
+        run: |
+          wget -q \
+            https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip \
+            -O godot.zip
+
+          unzip -q godot.zip -d godot
+          chmod +x godot/Godot_v4.8-stable_linux.x86_64
+
+          echo "$GITHUB_WORKSPACE/godot" >> "$GITHUB_PATH"
+
+      - name: Download Android export templates
+        run: |
+          wget -q \
+            https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz \
+            -O templates.tpz
+
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.8.stable"
+
+          unzip -q templates.tpz -d template_files
+
+          find template_files -type f -exec cp {} \
+            "$HOME/.local/share/godot/export_templates/4.8.stable/" \;
+
+      - name: Download Godot project
         run: |
           curl -L -f \
-            -H "accept: */*" \
             -H "Content-Type: application/json" \
-            -d '{
-              "idea": "Create a 3D endless runner game",
-              "game_type": "runner"
-            }' \
-            "https://rk-ai-game-studio.onrender.com/download-project" \
-            -o godot_runner_project.zip
+            -d '{"idea":"Create a 3D endless runner game","game_type":"runner"}' \
+            https://rk-ai-game-studio.onrender.com/download-project \
+            -o project.zip
 
-          echo "Godot ZIP downloaded"
-          ls -lh godot_runner_project.zip
+          mkdir extracted-game
+          unzip -q project.zip -d extracted-game
 
-      - name: Extract Godot project
-        run: |
-          mkdir -p extracted-game
-          unzip -q godot_runner_project.zip -d extracted-game
-
-      - name: Find Godot project
+      - name: Find project
         run: |
           PROJECT_FILE=$(find extracted-game \
             -name project.godot -type f | head -n 1)
 
           if [ -z "$PROJECT_FILE" ]; then
-            echo "ERROR: project.godot not found!"
-            find extracted-game -maxdepth 4 -type f
+            echo "Godot project not found"
             exit 1
           fi
 
-          PROJECT_DIR=$(dirname "$PROJECT_FILE")
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "PROJECT_DIR=$(dirname "$PROJECT_FILE")" >> "$GITHUB_ENV"
 
-          echo "Godot project found!"
-          echo "$PROJECT_DIR"
-
-      - name: Check Android export configuration
+      - name: Create Android export preset
         run: |
-          if [ -f "$PROJECT_DIR/export_presets.cfg" ]; then
-            echo "Export presets found."
-          else
-            echo "Android export presets are not configured yet."
-          fi
+          cat > "$PROJECT_DIR/export_presets.cfg" <<'EOF'
+          [preset.0]
 
-      - name: Upload Godot project artifact
+          name="Android"
+          platform="Android"
+          runnable=true
+          dedicated_server=false
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path="build/RK-Run-3D.apk"
+
+          [preset.0.options]
+
+          custom_template/debug=""
+          custom_template/release=""
+          gradle_build/use_gradle_build=false
+          package/unique_name="com.rahulkumbhar.rkairunner3d"
+          package/name="RK Run 3D"
+          version/code=1
+          version/name="1.0"
+          architectures/armeabi-v7a=false
+          architectures/arm64-v8a=true
+          EOF
+
+      - name: Import Godot project
+        run: |
+          godot --headless --editor \
+            --path "$PROJECT_DIR" --quit
+
+      - name: Export Android Debug APK
+        run: |
+          mkdir -p "$PROJECT_DIR/build"
+
+          godot --headless \
+            --path "$PROJECT_DIR" \
+            --export-debug "Android" \
+            "$PROJECT_DIR/build/RK-Run-3D.apk"
+
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: RK-Godot-Project
-          path: extracted-game/
+          name: RK-Run-3D-APK
+          path: extracted-game/**/build/*.apk
           if-no-files-found: error
           
