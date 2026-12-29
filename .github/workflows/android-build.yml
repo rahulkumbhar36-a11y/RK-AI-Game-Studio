@@ -6,31 +6,61 @@ on:
 
 jobs:
   prepare:
+    name: Extract and Check Godot Project
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Check ZIP file
+        run: |
+          if [ ! -f "simple_car_racing_game_pack.zip" ]; then
+            echo "ERROR: Game ZIP not found!"
+            echo "Repository files:"
+            ls -la
+            exit 1
+          fi
+
       - name: Extract game project
         run: |
           mkdir -p extracted-game
-          unzip -q game-project.zip -d extracted-game
+          unzip -q simple_car_racing_game_pack.zip -d extracted-game
 
       - name: Find Godot project
         run: |
-          PROJECT_FILE=$(find extracted-game -name project.godot -type f | head -n 1)
+          PROJECT_FILE=$(find extracted-game \
+            -name project.godot -type f | head -n 1)
 
           if [ -z "$PROJECT_FILE" ]; then
-            echo "ERROR: project.godot not found"
+            echo "ERROR: project.godot not found in ZIP"
+            echo "Extracted files:"
+            find extracted-game -maxdepth 4 -type f
             exit 1
           fi
 
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
-          echo "Godot project found: $PROJECT_DIR"
+
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Show project files
+          echo "Godot project found!"
+          echo "$PROJECT_DIR"
+
+      - name: Check Android export configuration
         run: |
-          ls -la "$PROJECT_DIR"
+          echo "Checking export configuration..."
+
+          if [ -f "$PROJECT_DIR/export_presets.cfg" ]; then
+            echo "Export presets found."
+          else
+            echo "Android export presets are not configured yet."
+            echo "APK/AAB export is not ready."
+          fi
+
+      - name: Upload extracted project
+        uses: actions/upload-artifact@v4
+        with:
+          name: RK-Godot-Project
+          path: extracted-game/
+          if-no-files-found: error
           
